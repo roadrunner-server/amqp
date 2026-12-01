@@ -2,6 +2,7 @@ package amqpjobs
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	stderr "errors"
 	"maps"
@@ -100,6 +101,8 @@ func (i *Item) Context() ([]byte, error) {
 			Queue:    i.Options.Queue,
 			Pipeline: i.Options.Pipeline,
 		},
+		// AMQP headers and job fields can contain invalid UTF-8 bytes.
+		jsontext.AllowInvalidUTF8(true),
 	)
 
 	if err != nil {
@@ -231,7 +234,8 @@ func fromJob(job jobs.Message) *Item {
 
 // pack encodes job metadata in AMQP headers.
 func pack(id string, j *Item) (amqp.Table, error) {
-	h, err := json.Marshal(j.headers)
+	// AMQP headers can contain invalid UTF-8 bytes.
+	h, err := json.Marshal(j.headers, jsontext.AllowInvalidUTF8(true))
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +284,8 @@ func (d *Driver) unpack(deliv amqp.Delivery) *Item {
 	}
 
 	if h, ok := deliv.Headers[jobs.RRHeaders].([]byte); ok {
-		err := json.Unmarshal(h, &item.headers)
+		// AMQP headers can contain invalid UTF-8 bytes.
+		err := json.Unmarshal(h, &item.headers, jsontext.AllowInvalidUTF8(true))
 		if err != nil {
 			d.log.Warn("failed to unmarshal headers (should be JSON), continuing execution", "headers", item.headers, "error", err)
 		}

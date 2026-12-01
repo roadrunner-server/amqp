@@ -2,6 +2,7 @@ package amqpjobs
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"io"
 	"log/slog"
 	"sync/atomic"
@@ -78,6 +79,59 @@ func TestUnpackAllHeaders(t *testing.T) {
 	require.True(t, item.Options.AutoAck)
 	require.Equal(t, []string{"y"}, item.headers["x"])
 	require.Equal(t, []byte("payload"), item.Payload)
+}
+
+func TestPackAndUnpackInvalidUTF8Headers(t *testing.T) {
+	tests := []struct {
+		name               string
+		packHeaders        map[string][]string
+		wantPackJSON       string
+		delivHeaders       amqp.Table
+		wantUnpackedBin    []string
+		wantContextHeaders string
+	}{
+		{
+			name:         "pack invalid UTF-8 header",
+			packHeaders:  map[string][]string{"bin": {"\xff"}},
+			wantPackJSON: "{\"bin\":[\"\ufffd\"]}",
+		},
+		{
+			name:            "unpack rr_headers with invalid UTF-8",
+			delivHeaders:    amqp.Table{jobs.RRHeaders: []byte("{\"bin\":[\"\xff\"]}")},
+			wantUnpackedBin: []string{"\ufffd"},
+		},
+		{
+			name:               "unpack binary AMQP header and encode context",
+			delivHeaders:       amqp.Table{"bin": []byte{0xff}},
+			wantUnpackedBin:    []string{"\xff"},
+			wantContextHeaders: "{\"bin\":[\"\ufffd\"]}",
+		},
+	}
+
+	d := testDriver(t)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.packHeaders != nil {
+				tbl, err := pack("id-1", &Item{Job: "Job", headers: tc.packHeaders, Options: &Options{Pipeline: "test"}})
+				require.NoError(t, err)
+				raw, ok := tbl[jobs.RRHeaders].([]byte)
+				require.True(t, ok)
+				require.True(t, jsontext.Value(raw).IsValid())
+				require.Equal(t, tc.wantPackJSON, string(raw))
+			}
+
+			if tc.delivHeaders != nil {
+				item := d.unpack(amqp.Delivery{Headers: tc.delivHeaders})
+				require.Equal(t, tc.wantUnpackedBin, item.headers["bin"])
+				if tc.wantContextHeaders != "" {
+					data, err := item.Context()
+					require.NoError(t, err)
+					require.True(t, jsontext.Value(data).IsValid())
+					require.Contains(t, string(data), `"headers":`+tc.wantContextHeaders)
+				}
+			}
+		})
+	}
 }
 
 func TestUnpackMissingHeaders(t *testing.T) {
