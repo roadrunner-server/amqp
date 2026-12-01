@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.2](https://github.com/roadrunner-server/amqp/compare/v6.0.1...v6.0.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **amqp:** replace invalid UTF-8 bytes in broker headers JSON ([#297](https://github.com/roadrunner-server/amqp/issues/297)) ([e95fb55](https://github.com/roadrunner-server/amqp/commit/e95fb553c63dfa825402c8b5b20162c87caacbed))
+
 ## 6.0.1 (2026-12-01)
 
 ### 🎯 Core
