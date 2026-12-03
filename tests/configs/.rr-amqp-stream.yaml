@@ -1,0 +1,48 @@
+version: '3'
+
+rpc:
+  listen: tcp://127.0.0.1:6001
+
+server:
+  command: "php php_test_files/jobs/jobs_ok.php"
+  relay: "pipes"
+  relay_timeout: "20s"
+
+amqp:
+  rabbitmq:
+    addr: amqp://guest:guest@127.0.0.1:5672/
+
+logs:
+  level: debug
+  encoding: console
+  mode: development
+
+jobs:
+  num_pollers: 1
+  pipeline_size: 100000
+  timeout: 1
+  pool:
+    num_workers: 2
+    allocate_timeout: 60s
+    destroy_timeout: 1s
+
+  pipelines:
+    test-stream:
+      driver: amqp
+      config:
+        connection: rabbitmq
+        prefetch: 10
+        priority: 1
+        exchange:
+          name: test-stream-exchange
+          type: direct
+        queue:
+          name: test-stream-queue
+          routing_key: test-stream
+          durable: true
+          headers:
+            x-queue-type: stream
+          consumer_args:
+            x-stream-offset: ${RR_TEST_STREAM_OFFSET}
+
+  consume: [ "test-stream" ]
