@@ -75,7 +75,9 @@ type queueConfig struct {
 	RequeueOnFail bool           `mapstructure:"requeue_on_fail"`
 	ConsumerID    string         `mapstructure:"consumer_id"`
 	Headers       map[string]any `mapstructure:"headers"`
-	Declare       *bool          `mapstructure:"declare"`
+	// ConsumerArgs are basic.consume arguments, e.g. x-stream-offset for stream queues.
+	ConsumerArgs map[string]any `mapstructure:"consumer_args"`
+	Declare      *bool          `mapstructure:"declare"`
 }
 
 type connectionConfig struct {
