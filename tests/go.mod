@@ -12,7 +12,7 @@ require (
 	github.com/roadrunner-server/api-plugins/v6 v6.0.0
 	github.com/roadrunner-server/config/v6 v6.0.1
 	github.com/roadrunner-server/endure/v2 v2.7.2
-	github.com/roadrunner-server/goridge/v4 v4.0.1
+	github.com/roadrunner-server/goridge/v4 v4.0.2
 	github.com/roadrunner-server/informer/v6 v6.0.0
 	github.com/roadrunner-server/jobs/v6 v6.1.2
 	github.com/roadrunner-server/logger/v6 v6.0.1
