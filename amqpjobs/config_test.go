@@ -2,11 +2,13 @@ package amqpjobs
 
 import (
 	"crypto/tls"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/roadrunner-server/errors"
 	"github.com/stretchr/testify/require"
 )
@@ -98,4 +100,78 @@ func TestConfigValidateTLS(t *testing.T) {
 		require.NoError(t, c.validateTLS(op))
 		require.Equal(t, tls.RequireAndVerifyClientCert, c.TLS.auth)
 	})
+}
+
+func TestConfigInitDefaultConsumerArgs(t *testing.T) {
+	cases := []struct {
+		name string
+		args map[string]any
+		want map[string]any
+	}{
+		{
+			name: "nil consumer args",
+			args: nil,
+			want: nil,
+		},
+		{
+			name: "string and bool values",
+			args: map[string]any{
+				"x-stream-offset":           "first",
+				"x-stream-interval":         "10m",
+				"x-cancel-on-ha-failover":   true,
+				"x-stream-match-unfiltered": true,
+			},
+			want: map[string]any{
+				"x-stream-offset":           "first",
+				"x-stream-interval":         "10m",
+				"x-cancel-on-ha-failover":   true,
+				"x-stream-match-unfiltered": true,
+			},
+		},
+		{
+			name: "32-bit boundary int values stay int",
+			args: map[string]any{
+				"zero": 0,
+				"min":  math.MinInt32,
+				"max":  math.MaxInt32,
+			},
+			want: map[string]any{
+				"zero": 0,
+				"min":  math.MinInt32,
+				"max":  math.MaxInt32,
+			},
+		},
+		{
+			name: "out-of-int32-range int values promote to int64",
+			args: map[string]any{
+				"above_max_int32": int(math.MaxInt32) + 1,
+				"below_min_int32": int(math.MinInt32) - 1,
+				"stream_offset":   5_000_000_000,
+			},
+			want: map[string]any{
+				"above_max_int32": int64(math.MaxInt32) + 1,
+				"below_min_int32": int64(math.MinInt32) - 1,
+				"stream_offset":   int64(5_000_000_000),
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &config{
+				QueueConfig: &queueConfig{
+					RoutingKey:   "test-rk",
+					ConsumerArgs: tc.args,
+				},
+			}
+			require.NoError(t, c.InitDefault())
+			require.Equal(t, tc.want, c.QueueConfig.ConsumerArgs)
+			if tc.want != nil {
+				for k, wantVal := range tc.want {
+					require.IsType(t, wantVal, c.QueueConfig.ConsumerArgs[k])
+				}
+				require.NoError(t, amqp.Table(c.QueueConfig.ConsumerArgs).Validate())
+			}
+		})
+	}
 }

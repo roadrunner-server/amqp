@@ -113,7 +113,8 @@
             "^[a-zA-Z0-9._-]+$": {
               "type": [
                 "string",
-                "integer"
+                "integer",
+                "boolean"
               ]
             }
           }

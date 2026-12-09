@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 
 	"github.com/google/uuid"
@@ -75,7 +76,7 @@ type queueConfig struct {
 	RequeueOnFail bool           `mapstructure:"requeue_on_fail"`
 	ConsumerID    string         `mapstructure:"consumer_id"`
 	Headers       map[string]any `mapstructure:"headers"`
-	// ConsumerArgs are basic.consume arguments, e.g. x-stream-offset for stream queues.
+	// ConsumerArgs holds AMQP basic.consume arguments such as x-stream-offset. See https://www.rabbitmq.com/docs/streams#consuming.
 	ConsumerArgs map[string]any `mapstructure:"consumer_args"`
 	Declare      *bool          `mapstructure:"declare"`
 }
@@ -186,7 +187,18 @@ func (c *config) InitDefault() error {
 		return errors.E(op, errors.Str("empty routing key, consider adding the routing key name to the AMQP configuration"))
 	}
 
+	normalizeConsumerArgs(c.QueueConfig.ConsumerArgs)
+
 	return nil
+}
+
+// normalizeConsumerArgs promotes out-of-int32-range int values to int64 so amqp091-go encodes them as 64-bit longs.
+func normalizeConsumerArgs(args map[string]any) {
+	for k, v := range args {
+		if n, ok := v.(int); ok && (n < math.MinInt32 || n > math.MaxInt32) {
+			args[k] = int64(n)
+		}
+	}
 }
 
 func (c *config) exchangeDeclareEnabled() bool {
