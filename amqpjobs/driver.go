@@ -385,7 +385,7 @@ func (d *Driver) Run(ctx context.Context, p jobs.Pipeline) error {
 		false,
 		false,
 		false,
-		nil,
+		d.config.Load().QueueConfig.ConsumerArgs,
 	)
 	if err != nil {
 		return errors.E(op, err)
@@ -549,7 +549,7 @@ func (d *Driver) Resume(ctx context.Context, p string) error {
 		false,
 		false,
 		false,
-		nil,
+		conf.QueueConfig.ConsumerArgs,
 	)
 	if err != nil {
 		return err

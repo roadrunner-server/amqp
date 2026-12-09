@@ -288,7 +288,7 @@ func (d *Driver) redial(rm *redialMsg) {
 				false,
 				false,
 				false,
-				nil,
+				d.config.Load().QueueConfig.ConsumerArgs,
 			)
 			if err != nil {
 				return errors.E(op, err)

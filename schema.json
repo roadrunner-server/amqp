@@ -103,6 +103,21 @@
               "minLength": 1
             }
           }
+        },
+        "consumer_args": {
+          "description": "basic.consume arguments, e.g. x-stream-offset for stream queues. See https://www.rabbitmq.com/docs/streams#consuming",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[a-zA-Z0-9._-]+$": {
+              "type": [
+                "string",
+                "integer",
+                "boolean"
+              ]
+            }
+          }
         }
       }
     },
