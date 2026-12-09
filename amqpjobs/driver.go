@@ -63,7 +63,8 @@ type Driver struct {
 	stateChan   chan *amqp.Channel
 	publishChan chan *amqp.Channel
 
-	listeners atomic.Uint32
+	listeners atomic.Int32
+	consuming atomic.Bool
 	delayed   atomic.Int64
 	stopCh    chan struct{}
 	stopped   atomic.Uint64
@@ -392,8 +393,8 @@ func (d *Driver) Run(ctx context.Context, p jobs.Pipeline) error {
 	}
 
 	d.consumeChan.NotifyClose(d.notifyCloseConsumeCh)
+	d.consuming.Store(true)
 	d.listener(deliv)
-	d.listeners.Store(1)
 	d.log.Debug("pipeline was started", "driver", pipe.Driver(), "pipeline", pipe.Name(), "start", start, "elapsed", time.Since(start).Milliseconds())
 	return nil
 }
@@ -424,7 +425,7 @@ func (d *Driver) State(ctx context.Context) (*jobs.State, error) {
 					Driver:   pipe.Driver(),
 					Queue:    conf.QueueConfig.Name,
 					Delayed:  d.delayed.Load(),
-					Ready:    d.listeners.Load() > 0,
+					Ready:    d.consuming.Load() && d.listeners.Load() > 0,
 				}, nil
 			}
 
@@ -451,7 +452,7 @@ func (d *Driver) State(ctx context.Context) (*jobs.State, error) {
 			Queue:    q.Name,
 			Active:   int64(q.Messages),
 			Delayed:  d.delayed.Load(),
-			Ready:    d.listeners.Load() > 0,
+			Ready:    d.consuming.Load() && d.listeners.Load() > 0,
 		}, nil
 
 	case <-ctx.Done():
@@ -478,7 +479,7 @@ func (d *Driver) Pause(ctx context.Context, p string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if !d.listeners.CompareAndSwap(1, 0) {
+	if !d.consuming.CompareAndSwap(true, false) {
 		return errors.Str("no active listeners, nothing to pause")
 	}
 
@@ -522,7 +523,7 @@ func (d *Driver) Resume(ctx context.Context, p string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if d.listeners.Load() == 1 {
+	if d.consuming.Load() {
 		return errors.Str("amqp listener is already in the active state")
 	}
 
@@ -555,8 +556,8 @@ func (d *Driver) Resume(ctx context.Context, p string) error {
 		return err
 	}
 
+	d.consuming.Store(true)
 	d.listener(deliv)
-	d.listeners.Store(1)
 	d.log.Debug("pipeline was resumed",
 		"driver", pipe.Driver(),
 		"pipeline", pipe.Name(),
@@ -579,6 +580,7 @@ func (d *Driver) Stop(ctx context.Context) error {
 	if !d.stopped.CompareAndSwap(0, 1) {
 		return nil
 	}
+	d.consuming.Store(false)
 
 	select {
 	case d.stopCh <- struct{}{}:

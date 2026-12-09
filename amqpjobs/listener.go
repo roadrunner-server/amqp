@@ -9,7 +9,13 @@ import (
 )
 
 func (d *Driver) listener(deliv <-chan amqp.Delivery) {
+	d.listeners.Add(1)
 	go func() {
+		defer func() {
+			d.listeners.Add(-1)
+			d.log.Debug("number of listeners", "listeners", d.listeners.Load())
+		}()
+
 		for msg := range deliv {
 			del := d.fromDelivery(msg)
 
@@ -31,8 +37,5 @@ func (d *Driver) listener(deliv <-chan amqp.Delivery) {
 		}
 
 		d.log.Debug("delivery channel was closed, leaving the AMQP listener")
-		// Pause can clear the listener flag before this goroutine exits.
-		_ = d.listeners.CompareAndSwap(1, 0)
-		d.log.Debug("number of listeners", "listeners", d.listeners.Load())
 	}()
 }
