@@ -223,7 +223,7 @@ func (d *Driver) redial(rm *redialMsg) {
 	t := time.Now().UTC()
 	pipe := *d.pipeline.Load()
 
-	d.log.Error("pipeline connection was closed, redialing", "error", rm.err, "pipeline", pipe.Name(), "driver", pipe.Driver(), "start", t)
+	d.log.Error("pipeline connection was closed, redialing", "type", rm.t, "error", rm.err, "pipeline", pipe.Name(), "driver", pipe.Driver(), "start", t)
 
 	expb := backoff.NewExponentialBackOff()
 	// RedialTimeout sets the retry limit in seconds. An active attempt can exceed this limit.
@@ -269,7 +269,7 @@ func (d *Driver) redial(rm *redialMsg) {
 		d.stateChan <- sch
 		d.publishChan <- pch
 
-		if d.listeners.Load() == 1 || rm.t == ConsumeCloseType {
+		if d.shouldRestoreConsumer() {
 			d.consumeChan, err = d.conn.Channel()
 			if err != nil {
 				return errors.E(op, err)
@@ -300,7 +300,6 @@ func (d *Driver) redial(rm *redialMsg) {
 				return err
 			}
 
-			d.listeners.Store(1)
 			d.listener(deliv)
 			d.log.Info("consumer restored successfully")
 		}
@@ -322,4 +321,8 @@ func (d *Driver) redial(rm *redialMsg) {
 
 	d.redialer()
 	d.log.Info("redialer restarted")
+}
+
+func (d *Driver) shouldRestoreConsumer() bool {
+	return d.consuming.Load() && d.stopped.Load() == 0
 }
