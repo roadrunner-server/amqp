@@ -4,8 +4,6 @@ import (
 	"context"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/propagation"
 )
 
 func (d *Driver) listener(deliv <-chan amqp.Delivery) {
@@ -19,7 +17,7 @@ func (d *Driver) listener(deliv <-chan amqp.Delivery) {
 		for msg := range deliv {
 			del := d.fromDelivery(msg)
 
-			ctx := otel.GetTextMapPropagator().Extract(context.Background(), propagation.HeaderCarrier(del.headers))
+			ctx := d.prop.Extract(context.Background(), headerCarrier(del.headers))
 			ctx, span := d.tracer.Tracer(tracerName).Start(ctx, "amqp_listener")
 
 			if del.Options.AutoAck {
@@ -27,11 +25,13 @@ func (d *Driver) listener(deliv <-chan amqp.Delivery) {
 				_ = msg.Ack(false)
 			}
 
-			if del.headers == nil {
-				del.headers = make(map[string][]string, 2)
+			if span.IsRecording() {
+				if del.headers == nil {
+					del.headers = make(map[string][]string, 2)
+				}
+				d.prop.Inject(ctx, headerCarrier(del.headers))
 			}
 
-			d.prop.Inject(ctx, propagation.HeaderCarrier(del.headers))
 			d.pq.Insert(del)
 			span.End()
 		}

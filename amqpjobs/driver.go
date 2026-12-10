@@ -22,6 +22,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 const (
@@ -45,7 +46,7 @@ type Driver struct {
 	log      *slog.Logger
 	pq       jobs.Queue
 	pipeline atomic.Pointer[jobs.Pipeline]
-	tracer   *sdktrace.TracerProvider
+	tracer   trace.TracerProvider
 	prop     propagation.TextMapPropagator
 	config   atomic.Pointer[config]
 
@@ -74,8 +75,9 @@ type Driver struct {
 func FromConfig(_ context.Context, tracer *sdktrace.TracerProvider, configKey string, log *slog.Logger, cfg Configurer, pipeline jobs.Pipeline, pq jobs.Queue) (*Driver, error) {
 	const op = errors.Op("new_amqp_consumer")
 
-	if tracer == nil {
-		tracer = sdktrace.NewTracerProvider()
+	var tp trace.TracerProvider = noop.NewTracerProvider()
+	if tracer != nil {
+		tp = tracer
 	}
 
 	prop := propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}, jprop.Jaeger{})
@@ -107,7 +109,7 @@ func FromConfig(_ context.Context, tracer *sdktrace.TracerProvider, configKey st
 	eventBus, id := events.NewEventBus()
 
 	jb := &Driver{
-		tracer: tracer,
+		tracer: tp,
 		prop:   prop,
 		log:    log,
 		pq:     pq,
@@ -177,8 +179,9 @@ func FromConfig(_ context.Context, tracer *sdktrace.TracerProvider, configKey st
 // FromPipeline creates a driver from pipeline options. Run or Resume starts consumption.
 func FromPipeline(_ context.Context, tracer *sdktrace.TracerProvider, pipeline jobs.Pipeline, log *slog.Logger, cfg Configurer, pq jobs.Queue) (*Driver, error) {
 	const op = errors.Op("new_amqp_consumer_from_pipeline")
-	if tracer == nil {
-		tracer = sdktrace.NewTracerProvider()
+	var tp trace.TracerProvider = noop.NewTracerProvider()
+	if tracer != nil {
+		tp = tracer
 	}
 
 	prop := propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}, jprop.Jaeger{})
@@ -221,7 +224,7 @@ func FromPipeline(_ context.Context, tracer *sdktrace.TracerProvider, pipeline j
 	eventBus, id := events.NewEventBus()
 	jb := &Driver{
 		prop:     prop,
-		tracer:   tracer,
+		tracer:   tp,
 		log:      log,
 		pq:       pq,
 		stopCh:   make(chan struct{}, 1),
@@ -327,7 +330,7 @@ func FromPipeline(_ context.Context, tracer *sdktrace.TracerProvider, pipeline j
 func (d *Driver) Push(ctx context.Context, job jobs.Message) error {
 	const op = errors.Op("amqp_driver_push")
 
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer(tracerName).Start(ctx, "amqp_push")
+	ctx, span := d.tracer.Tracer(tracerName).Start(ctx, "amqp_push")
 	defer span.End()
 
 	pipe := *d.pipeline.Load()
@@ -604,7 +607,12 @@ func (d *Driver) handleItem(ctx context.Context, msg *Item) error {
 		}()
 
 		conf := d.config.Load()
-		d.prop.Inject(ctx, propagation.HeaderCarrier(msg.headers))
+		if trace.SpanFromContext(ctx).IsRecording() {
+			if msg.headers == nil {
+				msg.headers = make(map[string][]string, 2)
+			}
+			d.prop.Inject(ctx, headerCarrier(msg.headers))
+		}
 
 		rk := d.setRoutingKey(msg.headers)
 
