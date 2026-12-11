@@ -111,10 +111,16 @@
           "additionalProperties": false,
           "patternProperties": {
             "^[a-zA-Z0-9._-]+$": {
-              "type": [
-                "string",
-                "integer",
-                "boolean"
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                }
               ]
             }
           }
