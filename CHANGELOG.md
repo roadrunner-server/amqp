@@ -1,5 +1,19 @@
 # Changelog
 
+## [6.1.0](https://github.com/roadrunner-server/amqp/compare/v6.0.2...v6.1.0) (2026-12-11)
+
+
+### Features
+
+* **amqp:** add consumer_args for basic.consume ([8f18427](https://github.com/roadrunner-server/amqp/commit/8f18427adb0cf477053a78760f539f0c0606b5ac))
+
+
+### Bug Fixes
+
+* **amqp:** track desired consumer state across redial ([632a1cb](https://github.com/roadrunner-server/amqp/commit/632a1cbd81799d64ab5c8d15f2d3dd12f05a0ca8))
+* **otel:** propagate trace headers case-insensitively and use noop fallback ([#307](https://github.com/roadrunner-server/amqp/issues/307)) ([acdebd2](https://github.com/roadrunner-server/amqp/commit/acdebd286e4b76b0ce947e5307d4000b90c09b56))
+* **schema:** use oneOf for consumer_args value types ([#308](https://github.com/roadrunner-server/amqp/issues/308)) ([03e7318](https://github.com/roadrunner-server/amqp/commit/03e731806d3e93ced8d0b033453815dc75522268))
+
 ## [6.0.2](https://github.com/roadrunner-server/amqp/compare/v6.0.1...v6.0.2) (2026-12-01)
 
 
