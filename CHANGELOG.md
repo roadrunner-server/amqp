@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.1](https://github.com/roadrunner-server/amqp/compare/v6.1.0...v6.1.1) (2026-12-29)
+
+
+### Miscellaneous Chores
+
+* **release:** prepare v6.1.1 release ([64b09f3](https://github.com/roadrunner-server/amqp/commit/64b09f3b67109f6d49cffa4cc53cb2d9fca7ba70))
+
 ## 6.1.0 (2026-12-11)
 
 ### 🎯 Core
